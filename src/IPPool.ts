@@ -339,12 +339,21 @@ class SortedSet {
                     });
 
                 } else {
-                    try {
-                        return backingItem.difference(items);
-                    } catch (e) {
-                        return backingItem;
+                    // IP numbers are compared by value only, so ranges of the other IP version need to be skipped
+                    if (backingItem.bitValue !== items.bitValue
+                        || items.getFirst().isGreaterThan(backingItem.getLast())
+                        || items.getLast().isLessThan(backingItem.getFirst())) {
+                        return [backingItem];
                     }
 
+                    let remaining: Array<T> = [];
+                    if (items.getFirst().isGreaterThan(backingItem.getFirst())) {
+                        remaining.push(new RangedSet(backingItem.getFirst(), items.getFirst().previousIPNumber()));
+                    }
+                    if (items.getLast().isLessThan(backingItem.getLast())) {
+                        remaining.push(new RangedSet(items.getLast().nextIPNumber(), backingItem.getLast()));
+                    }
+                    return remaining;
                 }
             });
 
