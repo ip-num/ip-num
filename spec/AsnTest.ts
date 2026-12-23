@@ -7,6 +7,28 @@ import {Validator} from "../src";
 
 
 describe('ASN', () => {
+    it('should validate the ASN range for strings and direct construction', () => {
+        for (const value of ['4294967296', 'AS4294967296', '-1', 'AS-1']) {
+            expect(() => Asn.fromString(value)).toThrowError(Error, Validator.invalidAsnRangeMessage);
+            expect(() => new Asn(value)).toThrowError(Error, Validator.invalidAsnRangeMessage);
+        }
+    });
+
+    it('should reject dotted ASN components outside the 16-bit range', () => {
+        for (const value of ['65536.1', '1.65536', '0.65536', '-1.65535', '1.-1']) {
+            expect(() => Asn.fromString(value)).toThrowError(Error, Validator.invalidAsnRangeMessage);
+        }
+    });
+
+    it('should accept the minimum and maximum ASN in every string format', () => {
+        for (const value of ['0', 'AS0', '0.0']) {
+            expect(Asn.fromString(value).getValue()).toEqual(0n);
+        }
+        for (const value of ['4294967295', 'AS4294967295', '65535.65535']) {
+            expect(Asn.fromString(value).getValue()).toEqual(4294967295n);
+        }
+    });
+
     it('should instantiate by passing number to static method', () => {
         expect(Asn.fromNumber(1234).getValue()).toEqual(1234n);
     });

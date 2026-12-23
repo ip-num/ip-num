@@ -11,6 +11,30 @@ import {Pool} from "../src";
 
 describe('Pool', () => {
     describe('IPV4', () => {
+        it('should remove contained ranges sharing the first address in either input order', () => {
+            for (const cidrs of [
+                ['10.0.0.0/24', '10.0.0.0/25', '10.0.0.0/26'],
+                ['10.0.0.0/26', '10.0.0.0/25', '10.0.0.0/24']
+            ]) {
+                const pool = Pool.fromCidrRanges(cidrs.map(cidr => IPv4CidrRange.fromCidr(cidr)));
+                const aggregated = pool.aggregate();
+                expect(aggregated.getRanges().map(range => range.toCidrRange().toCidrString()))
+                    .toEqual(['10.0.0.0/24']);
+                expect(pool.getSize()).toEqual(256n);
+                expect(aggregated.getSize()).toEqual(256n);
+                expect(aggregated.aggregate().getRanges().length).toEqual(1);
+            }
+        });
+
+        it('should merge adjacent ranges after removing a contained range with the same start', () => {
+            const pool = Pool.fromCidrRanges([
+                '10.0.0.0/26', '10.0.0.0/25', '10.0.0.128/25'
+            ].map(cidr => IPv4CidrRange.fromCidr(cidr))).aggregate();
+            expect(pool.getRanges().map(range => range.toCidrRange().toCidrString()))
+                .toEqual(['10.0.0.0/24']);
+            expect(pool.getSize()).toEqual(256n);
+        });
+
         it('Should create from IP Numbers', () => {
             let pool = Pool
                 .fromIP([IPv4.fromDecimalDottedString("10.0.0.1"), IPv4.fromDecimalDottedString("10.0.0.2")]);
@@ -413,6 +437,21 @@ describe('Pool', () => {
     });
 
     describe("IPv6", () => {
+        it('should remove contained ranges sharing the first address in either input order', () => {
+            for (const cidrs of [
+                ['2001:db8::/126', '2001:db8::/127'],
+                ['2001:db8::/127', '2001:db8::/126']
+            ]) {
+                const pool = Pool.fromCidrRanges(cidrs.map(cidr => IPv6CidrRange.fromCidr(cidr)));
+                const aggregated = pool.aggregate();
+                expect(aggregated.getRanges().length).toEqual(1);
+                expect(aggregated.getRanges()[0].toRangeString())
+                    .toEqual(IPv6CidrRange.fromCidr('2001:db8::/126').toRangeString());
+                expect(pool.getSize()).toEqual(4n);
+                expect(aggregated.getSize()).toEqual(4n);
+            }
+        });
+
 
         it('Should create from IP Numbers', () => {
             let pool = Pool
