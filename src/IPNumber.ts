@@ -615,12 +615,11 @@ export class Asn extends AbstractIPNum {
                 this.value = BigInt(parseInt(rawValue));
             }
         } else {
-            let valueAsBigInt = BigInt(rawValue);
-            let [isValid, message] = Validator.isValidAsnNumber(valueAsBigInt);
-            if (!isValid) {
-                throw Error(message.filter(msg => {return msg !== '';}).toString());
-            }
-            this.value = valueAsBigInt;
+            this.value = BigInt(rawValue);
+        }
+        let [isValid, message] = Validator.isValidAsnNumber(this.value);
+        if (!isValid) {
+            throw Error(message.filter(msg => {return msg !== '';}).toString());
         }
     }
 
@@ -748,6 +747,9 @@ export class Asn extends AbstractIPNum {
         let values: string[] = rawValue.split(".");
         let high = parseInt(values[0]);
         let low = parseInt(values[1]);
+        if (high < 0 || high > 65535 || low < 0 || low > 65535) {
+            throw Error(Validator.invalidAsnRangeMessage);
+        }
         return (high * 65535) + (low + high);
     }
 }

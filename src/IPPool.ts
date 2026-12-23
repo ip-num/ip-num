@@ -87,7 +87,9 @@ export class Pool<T extends RangeType> {
                     accumulator.push(merged.toRangeSet());
                     return accumulator;
                 } else {
-                    if (!previous.contains(currentRange)) {
+                    if (currentRange.contains(previous)) {
+                        accumulator.push(currentRange);
+                    } else if (!previous.contains(currentRange)) {
                         accumulator.push(previous);
                         accumulator.push(currentRange);
                     } else {
