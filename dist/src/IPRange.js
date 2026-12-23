@@ -341,7 +341,9 @@ class RangedSet {
         while (returnCount > 0) {
             returnCount--;
             yield computed;
-            computed = computed.nextIPNumber();
+            if (returnCount > 0) {
+                computed = computed.nextIPNumber();
+            }
         }
     }
     *[Symbol.iterator]() {
@@ -434,7 +436,7 @@ class AbstractIPRange {
      * If none is given, the whole IP range is lazily returned.
      */
     *takeStream(count) {
-        return this.toRangeSet().take(count);
+        yield* this.toRangeSet().take(count);
     }
     *[Symbol.iterator]() {
         yield* this.toRangeSet();

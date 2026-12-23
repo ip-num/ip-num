@@ -534,12 +534,11 @@ class Asn extends AbstractIPNum {
             }
         }
         else {
-            let valueAsBigInt = BigInt(rawValue);
-            let [isValid, message] = Validator_1.Validator.isValidAsnNumber(valueAsBigInt);
-            if (!isValid) {
-                throw Error(message.filter(msg => { return msg !== ''; }).toString());
-            }
-            this.value = valueAsBigInt;
+            this.value = BigInt(rawValue);
+        }
+        let [isValid, message] = Validator_1.Validator.isValidAsnNumber(this.value);
+        if (!isValid) {
+            throw Error(message.filter(msg => { return msg !== ''; }).toString());
         }
     }
     /**
@@ -654,6 +653,9 @@ class Asn extends AbstractIPNum {
         let values = rawValue.split(".");
         let high = parseInt(values[0]);
         let low = parseInt(values[1]);
+        if (high < 0 || high > 65535 || low < 0 || low > 65535) {
+            throw Error(Validator_1.Validator.invalidAsnRangeMessage);
+        }
         return (high * 65535) + (low + high);
     }
 }
