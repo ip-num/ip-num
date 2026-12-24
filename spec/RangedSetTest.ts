@@ -183,6 +183,21 @@ describe('RangedSet: ', () => {
         expect(union.isEquals(expected)).toBe(true);
     });
 
+    it("should treat ranges that share only one IP number as overlapping", () => {
+        let firstRange = new RangedSet(new IPv4("192.168.0.0"), new IPv4("192.168.0.5"));
+        let secondRange = new RangedSet(new IPv4("192.168.0.5"), new IPv4("192.168.0.9"));
+        let nextRange = new RangedSet(new IPv4("192.168.0.6"), new IPv4("192.168.0.9"));
+        let expected = new RangedSet(new IPv4("192.168.0.0"), new IPv4("192.168.0.9"));
+
+        expect(firstRange.isOverlapping(secondRange)).toBe(true);
+        expect(secondRange.isOverlapping(firstRange)).toBe(true);
+        expect(firstRange.union(secondRange).isEquals(expected)).toBe(true);
+        expect(secondRange.union(firstRange).isEquals(expected)).toBe(true);
+
+        expect(firstRange.isOverlapping(nextRange)).toBe(false);
+        expect(nextRange.isOverlapping(firstRange)).toBe(false);
+    });
+
     it("should perform union of ranges: contains the other", () => {
         let firstRange = new RangedSet(new IPv4("0.0.0.1"), new IPv4("0.0.0.5"));
         let secondRange = new RangedSet(new IPv4("0.0.0.2"), new IPv4("0.0.0.4"));
