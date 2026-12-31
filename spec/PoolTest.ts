@@ -298,6 +298,49 @@ describe('Pool', () => {
             expect(pool.getRanges()[1].toCidrRange().toCidrString()).toEqual("192.168.0.64/27");
         });
 
+        it("it should remove only the overlapping portion using removeOverlapping", () => {
+            let remaining = (rangeToRemove: string) => {
+                let pool = Pool.fromRangeSet([RangedSet.fromRangeString("10.0.0.10-10.0.0.20")]);
+                expect(pool.removeOverlapping(RangedSet.fromRangeString(rangeToRemove))).toBeTrue();
+                return pool.getRanges().map(range => range.toRangeString());
+            };
+
+            expect(remaining("10.0.0.15-10.0.0.30")).toEqual(["10.0.0.10-10.0.0.14"]);
+            expect(remaining("10.0.0.1-10.0.0.15")).toEqual(["10.0.0.16-10.0.0.20"]);
+            expect(remaining("10.0.0.1-10.0.0.10")).toEqual(["10.0.0.11-10.0.0.20"]);
+            expect(remaining("10.0.0.20-10.0.0.30")).toEqual(["10.0.0.10-10.0.0.19"]);
+            expect(remaining("10.0.0.12-10.0.0.14")).toEqual(["10.0.0.10-10.0.0.11", "10.0.0.15-10.0.0.20"]);
+        });
+
+        it("it should remove range contained in the given range using removeOverlapping", () => {
+            let pool = Pool.fromRangeSet([
+                RangedSet.fromCidrRange(IPv4CidrRange.fromCidr("192.168.0.0/26")),
+                RangedSet.fromCidrRange(IPv4CidrRange.fromCidr("192.168.0.64/26")),
+                RangedSet.fromCidrRange(IPv4CidrRange.fromCidr("192.168.1.0/26"))
+            ]);
+
+            expect(pool.removeOverlapping(RangedSet.fromCidrRange(IPv4CidrRange.fromCidr("192.168.0.0/24")))).toBeTrue();
+            expect(pool.getRanges().map(range => range.toCidrRange().toCidrString())).toEqual(["192.168.1.0/26"]);
+        });
+
+        it("it should not change a range that lies outside the given range using removeOverlapping", () => {
+            let pool = Pool.fromRangeSet([RangedSet.fromRangeString("10.0.0.10-10.0.0.20")]);
+
+            expect(pool.removeOverlapping(RangedSet.fromRangeString("10.0.0.1-10.0.0.5"))).toBeFalse();
+            expect(pool.removeOverlapping(RangedSet.fromRangeString("10.0.0.25-10.0.0.30"))).toBeFalse();
+            expect(pool.getRanges().map(range => range.toRangeString())).toEqual(["10.0.0.10-10.0.0.20"]);
+        });
+
+        it("it should not remove ranges of the other IP version using removeOverlapping", () => {
+            let pool = Pool.fromRangeSet([
+                RangedSet.fromRangeString("10.0.0.0-10.0.0.255"),
+                RangedSet.fromRangeString("2001:db8::-2001:db8::ff")
+            ]);
+
+            expect(pool.removeOverlapping(RangedSet.fromCidrRange(IPv6CidrRange.fromCidr("::/0")))).toBeTrue();
+            expect(pool.getRanges().map(range => range.toRangeString())).toEqual(["10.0.0.0-10.0.0.255"]);
+        });
+
         it("it should return the size of pool", () => {
             let arrays: RangedSet<IPv4>[] = new Array<RangedSet<IPv4>>();
 
@@ -645,6 +688,14 @@ describe('Pool', () => {
             expect(pool.getRanges().length).toEqual(2);
             expect(pool.getRanges()[0].toCidrRange().toCidrString()).toEqual("2001:db8:0:0:0:0:0:0/48");
             expect(pool.getRanges()[1].toCidrRange().toCidrString()).toEqual("2001:db8:1:2000:0:0:0:0/51");
+        });
+
+        it("it should remove only the overlapping portion using removeOverlapping", () => {
+            let pool = Pool.fromRangeSet([RangedSet.fromRangeString("2001:db8::10-2001:db8::20")]);
+
+            expect(pool.removeOverlapping(RangedSet.fromRangeString("2001:db8::18-2001:db8::30"))).toBeTrue();
+            expect(pool.getRanges().map(range => range.toRangeString()))
+                .toEqual(["2001:db8:0:0:0:0:0:10-2001:db8:0:0:0:0:0:17"]);
         });
 
         it("it should return the size of pool", () => {
