@@ -447,6 +447,109 @@ describe('RangedSet: ', () => {
         });
     });
 
+    describe("subtract", () => {
+        it("removes an ordinary IPv4 overlap without expanding the range", () => {
+            let original = new RangedSet(new IPv4("192.168.0.0"), new IPv4("192.168.0.5"));
+            let toSubtract = new RangedSet(new IPv4("192.168.0.4"), new IPv4("192.168.0.9"));
+
+            let result: RangedSet<IPv4> = original.subtract(toSubtract);
+
+            expect(result.toRangeString()).toEqual("192.168.0.0-192.168.0.3");
+            expect(result.getSize()).toEqual(4n);
+            expect(original.contains(result)).toBeTrue();
+            expect(result.getLast().isLessThan(toSubtract.getFirst())).toBeTrue();
+        });
+
+        it("removes an ordinary IPv6 overlap without expanding the range", () => {
+            let original = new RangedSet(new IPv6("2001:db8::"), new IPv6("2001:db8::5"));
+            let toSubtract = new RangedSet(new IPv6("2001:db8::4"), new IPv6("2001:db8::9"));
+
+            let result: RangedSet<IPv6> = original.subtract(toSubtract);
+
+            expect(result.toRangeString()).toEqual("2001:db8:0:0:0:0:0:0-2001:db8:0:0:0:0:0:3");
+            expect(result.getSize()).toEqual(4n);
+            expect(original.contains(result)).toBeTrue();
+            expect(result.getLast().isLessThan(toSubtract.getFirst())).toBeTrue();
+        });
+
+        [
+            {name: "IPv4", fromValue: IPv4.fromNumber, bits: 32n, segmentBoundary: 256n},
+            {name: "IPv6", fromValue: IPv6.fromBigInt, bits: 128n, segmentBoundary: 65536n}
+        ].forEach(({name, fromValue, bits, segmentBoundary}) => {
+            describe(name, () => {
+                let range = (first: bigint, last: bigint) => new RangedSet(fromValue(first), fromValue(last));
+                let maximum = (1n << bits) - 1n;
+
+                [
+                    {name: "leaves the zero address as a singleton", first: 0n, last: 5n, removeFirst: 1n, removeLast: 9n, expectedLast: 0n},
+                    {name: "handles an overlap extending to the maximum address", first: maximum - 5n, last: maximum - 1n, removeFirst: maximum - 3n, removeLast: maximum, expectedLast: maximum - 4n},
+                    {name: "removes a suffix ending at the maximum address", first: maximum - 5n, last: maximum, removeFirst: maximum - 3n, removeLast: maximum, expectedLast: maximum - 4n},
+                    {name: "removes a singleton at the maximum address", first: maximum - 5n, last: maximum, removeFirst: maximum, removeLast: maximum, expectedLast: maximum - 1n},
+                    {name: "borrows across an address segment", first: segmentBoundary - 2n, last: segmentBoundary + 1n, removeFirst: segmentBoundary, removeLast: segmentBoundary + 3n, expectedLast: segmentBoundary - 1n}
+                ].forEach(({name, first, last, removeFirst, removeLast, expectedLast}) => {
+                    it(name, () => {
+                        let original = range(first, last);
+                        let toSubtract = range(removeFirst, removeLast);
+
+                        let result = original.subtract(toSubtract);
+
+                        expect(result.getFirst().getValue()).toEqual(first);
+                        expect(result.getLast().getValue()).toEqual(expectedLast);
+                        expect(result.getSize()).toEqual(expectedLast - first + 1n);
+                        expect(original.contains(result)).toBeTrue();
+                        expect(result.getLast().isLessThan(toSubtract.getFirst())).toBeTrue();
+                    });
+                });
+
+                [
+                    {name: "consecutive ranges", first: 0n, last: 5n, removeFirst: 6n, removeLast: 9n},
+                    {name: "separated ranges", first: 0n, last: 5n, removeFirst: 7n, removeLast: 9n},
+                    {name: "ranges sharing only their endpoint", first: 0n, last: 5n, removeFirst: 5n, removeLast: 9n}
+                ].forEach(({name, first, last, removeFirst, removeLast}) => {
+                    it(`continues to reject ${name}`, () => {
+                        let original = range(first, last);
+                        let toSubtract = range(removeFirst, removeLast);
+
+                        expect(original.isOverlapping(toSubtract)).toBeFalse();
+                        expect(toSubtract.isOverlapping(original)).toBeFalse();
+                        expect(() => original.subtract(toSubtract)).toThrowError("Cannot subtract ranges that are not overlapping");
+                        expect(() => toSubtract.subtract(original)).toThrowError("Cannot subtract ranges that are not overlapping");
+                    });
+                });
+
+                [
+                    {name: "reverse-direction overlaps", first: 4n, last: 9n, removeFirst: 0n, removeLast: 5n},
+                    {name: "equal ranges", first: 0n, last: 5n, removeFirst: 0n, removeLast: 5n},
+                    {name: "a contained prefix", first: 0n, last: 9n, removeFirst: 0n, removeLast: 5n},
+                    {name: "a covering range starting earlier", first: 1n, last: 5n, removeFirst: 0n, removeLast: 9n}
+                ].forEach(({name, first, last, removeFirst, removeLast}) => {
+                    it(`continues to reject ${name}`, () => {
+                        expect(() => range(first, last).subtract(range(removeFirst, removeLast)))
+                            .toThrowError("Cannot subtract a larger range from this range");
+                    });
+                });
+
+                it("rejects complete removal by a longer range with the same start", () => {
+                    [0n, 1n].forEach(first => {
+                        expect(() => range(first, 5n).subtract(range(first, 9n)))
+                            .toThrowError("Subtraction must leave a single range at the beginning");
+                    });
+                });
+
+                it("rejects removal requiring two remainders, which difference supports", () => {
+                    let original = range(0n, 9n);
+                    let toSubtract = range(4n, 5n);
+
+                    expect(() => original.subtract(toSubtract))
+                        .toThrowError("Subtraction must leave a single range at the beginning");
+                    expect(original.difference(toSubtract).map(remainder => [
+                        remainder.getFirst().getValue(), remainder.getLast().getValue()
+                    ])).toEqual([[0n, 3n], [6n, 9n]]);
+                });
+            });
+        });
+    });
+
     describe("Subtract Range", () => {
         describe("IPv4", () => {
             it("it should subtract all", () => {
