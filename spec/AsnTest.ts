@@ -39,6 +39,26 @@ describe('ASN', () => {
         expect(Asn.fromString("1.10").getValue()).toEqual(65546n);
         expect(Asn.fromString("0.65526").getValue()).toEqual(65526n);
     });
+    it('should instantiate by passing asdot+ format prefixed with AS', () => {
+        expect(Asn.fromString("AS1.10").getValue()).toEqual(65546n);
+        expect(Asn.fromString("AS0.65526").getValue()).toEqual(65526n);
+        expect(Asn.fromString("AS65535.65535").getValue()).toEqual(4294967295n);
+    });
+    it('should reject out of range asdot+ components prefixed with AS', () => {
+        for (const value of ['AS65536.1', 'AS1.65536', 'AS1.-1']) {
+            expect(() => Asn.fromString(value)).toThrowError(Error, Validator.invalidAsnRangeMessage);
+        }
+    });
+    it('should throw an exception when the string is not in asplain, asdot or asdot+ format', () => {
+        for (const value of ['1.2.3', 'AS1.2.3', '1.2abc', '12abc', 'AS12abc', '1,5', '0x10', '1.', '.5', 'abc', 'AS', '']) {
+            expect(() => Asn.fromString(value)).toThrowError(Error, Validator.invalidAsnStringMessage);
+        }
+    });
+    it('should ignore white space around the number', () => {
+        for (const value of [' 1234', '1234 ', 'AS 1234', '1234\n']) {
+            expect(Asn.fromString(value).getValue()).toEqual(1234n);
+        }
+    });
     it('should instantiate by passing a number in string to fromString', () => {
         expect(Asn.fromString("1234").getValue()).toEqual(1234n);
     });

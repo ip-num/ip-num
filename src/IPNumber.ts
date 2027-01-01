@@ -607,12 +607,14 @@ export class Asn extends AbstractIPNum {
     constructor(rawValue:string | number | bigint) {
         super();
         if (typeof rawValue === 'string') {
-            if (Asn.startWithASPrefix(rawValue)) {
-                this.value = BigInt(parseInt(rawValue.substring(2)));
-            } else if(rawValue.indexOf(".") != -1) {
-                this.value = BigInt(this.parseFromDotNotation(rawValue));
+            let asnString = Asn.startWithASPrefix(rawValue) ? rawValue.substring(2) : rawValue;
+            if (!Validator.ASN_PATTERN.test(asnString)) {
+                throw Error(Validator.invalidAsnStringMessage);
+            }
+            if (asnString.indexOf(".") != -1) {
+                this.value = BigInt(this.parseFromDotNotation(asnString));
             } else {
-                this.value = BigInt(parseInt(rawValue));
+                this.value = BigInt(parseInt(asnString));
             }
         } else {
             this.value = BigInt(rawValue);
