@@ -319,6 +319,14 @@ export class RangedSet<T extends AbstractIPNum> implements Iterable<AbstractIPNu
         }
     }
 
+    /**
+     * Removes an overlapping range that starts after this range's first IP and reaches
+     * or extends beyond its last IP, leaving a single non-empty range at the beginning.
+     * Throws if the ranges do not overlap or the result has a different shape.
+     * Use {@link difference} for other contained-range removals.
+     *
+     * @param otherRange the overlapping range to remove
+     */
     public subtract(otherRange: RangedSet<T>): RangedSet<T> {
         if (!this.isOverlapping(otherRange)) {
             throw new Error("Cannot subtract ranges that are not overlapping")
@@ -326,7 +334,10 @@ export class RangedSet<T extends AbstractIPNum> implements Iterable<AbstractIPNu
         if (!this.isLessThan(otherRange)) {
             throw new Error("Cannot subtract a larger range from this range")
         }
-        return new RangedSet(this.getFirst(), otherRange.getLast());
+        if (this.getFirst().isEquals(otherRange.getFirst()) || this.getLast().isGreaterThan(otherRange.getLast())) {
+            throw new Error("Subtraction must leave a single range at the beginning");
+        }
+        return new RangedSet(this.getFirst(), otherRange.getFirst().previousIPNumber() as T);
     }
 
     /**
