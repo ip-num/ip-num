@@ -183,6 +183,27 @@ describe('RangedSet: ', () => {
         expect(union.isEquals(expected)).toBe(true);
     });
 
+    [
+        {name: "IPv4", fromValue: IPv4.fromNumber},
+        {name: "IPv6", fromValue: IPv6.fromBigInt}
+    ].forEach(({name, fromValue}) => {
+        it(`should treat ${name} ranges that share only one IP number as overlapping`, () => {
+            let range = (first: bigint, last: bigint) => new RangedSet(fromValue(first), fromValue(last));
+            let firstRange = range(0n, 5n);
+            let secondRange = range(5n, 9n);
+            let nextRange = range(6n, 9n);
+            let expected = range(0n, 9n);
+
+            expect(firstRange.isOverlapping(secondRange)).toBeTrue();
+            expect(secondRange.isOverlapping(firstRange)).toBeTrue();
+            expect(firstRange.union(secondRange).isEquals(expected)).toBeTrue();
+            expect(secondRange.union(firstRange).isEquals(expected)).toBeTrue();
+
+            expect(firstRange.isOverlapping(nextRange)).toBeFalse();
+            expect(nextRange.isOverlapping(firstRange)).toBeFalse();
+        });
+    });
+
     it("should perform union of ranges: contains the other", () => {
         let firstRange = new RangedSet(new IPv4("0.0.0.1"), new IPv4("0.0.0.5"));
         let secondRange = new RangedSet(new IPv4("0.0.0.2"), new IPv4("0.0.0.4"));
@@ -481,6 +502,7 @@ describe('RangedSet: ', () => {
                 let maximum = (1n << bits) - 1n;
 
                 [
+                    {name: "removes a shared endpoint", first: 0n, last: 5n, removeFirst: 5n, removeLast: 9n, expectedLast: 4n},
                     {name: "leaves the zero address as a singleton", first: 0n, last: 5n, removeFirst: 1n, removeLast: 9n, expectedLast: 0n},
                     {name: "handles an overlap extending to the maximum address", first: maximum - 5n, last: maximum - 1n, removeFirst: maximum - 3n, removeLast: maximum, expectedLast: maximum - 4n},
                     {name: "removes a suffix ending at the maximum address", first: maximum - 5n, last: maximum, removeFirst: maximum - 3n, removeLast: maximum, expectedLast: maximum - 4n},
@@ -503,8 +525,7 @@ describe('RangedSet: ', () => {
 
                 [
                     {name: "consecutive ranges", first: 0n, last: 5n, removeFirst: 6n, removeLast: 9n},
-                    {name: "separated ranges", first: 0n, last: 5n, removeFirst: 7n, removeLast: 9n},
-                    {name: "ranges sharing only their endpoint", first: 0n, last: 5n, removeFirst: 5n, removeLast: 9n}
+                    {name: "separated ranges", first: 0n, last: 5n, removeFirst: 7n, removeLast: 9n}
                 ].forEach(({name, first, last, removeFirst, removeLast}) => {
                     it(`continues to reject ${name}`, () => {
                         let original = range(first, last);
@@ -519,6 +540,7 @@ describe('RangedSet: ', () => {
 
                 [
                     {name: "reverse-direction overlaps", first: 4n, last: 9n, removeFirst: 0n, removeLast: 5n},
+                    {name: "reverse-direction overlaps sharing an endpoint", first: 5n, last: 9n, removeFirst: 0n, removeLast: 5n},
                     {name: "equal ranges", first: 0n, last: 5n, removeFirst: 0n, removeLast: 5n},
                     {name: "a contained prefix", first: 0n, last: 9n, removeFirst: 0n, removeLast: 5n},
                     {name: "a covering range starting earlier", first: 1n, last: 5n, removeFirst: 0n, removeLast: 9n}
