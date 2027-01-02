@@ -435,6 +435,27 @@ console.log(aggregatedPool.getRanges()[0].toRangeString()) // prints("192.168.0.
 console.log(aggregatedPool.getRanges().length) // prints 1;
 ```
 
+#### Removing a range only when it is fully present
+
+`removeStrict` returns `true` and removes the requested addresses only when all of them
+are in the pool. Adjacent or overlapping stored ranges can provide the coverage. If any
+address is missing, it returns `false` and leaves the pool unchanged. IPv4 and IPv6
+addresses are checked separately.
+
+```ts
+import {Pool, RangedSet} from "ip-num";
+
+let pool = Pool.fromRangeSet([
+    RangedSet.fromRangeString("10.0.0.10-10.0.0.14"),
+    RangedSet.fromRangeString("10.0.0.15-10.0.0.20")
+]);
+
+pool.removeStrict(RangedSet.fromRangeString("10.0.0.12-10.0.0.22")); // false; no addresses removed
+pool.removeStrict(RangedSet.fromRangeString("10.0.0.12-10.0.0.18")); // true
+pool.getRanges().map(range => range.toRangeString());
+// ["10.0.0.10-10.0.0.11", "10.0.0.19-10.0.0.20"]
+```
+
 ### Validation and Utilities
 
 Various validation are exposed via the `Validator` module.  `ip-num` also provide various utility operations. These 
