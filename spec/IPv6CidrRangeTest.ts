@@ -12,6 +12,16 @@ describe('IPv6CidrRange: ', () => {
          let ipv6CidrRange = IPv6CidrRange.fromCidr("2001:db8::/33");
          expect(ipv6CidrRange.toCidrString()).toEqual("2001:db8:0:0:0:0:0:0/33");
     });
+    it('should instantiate from CIDR notation with embedded IPv4 address', () => {
+        let mapped = IPv6CidrRange.fromCidr("::ffff:192.0.2.0/120");
+        expect(mapped.getFirst().toString()).toEqual("::ffff:c000:200");
+        expect(mapped.getLast().toString()).toEqual("::ffff:c000:2ff");
+        expect(mapped.getSize()).toEqual(256n);
+
+        let nat64 = IPv6CidrRange.fromCidr("64:ff9b::192.0.2.0/120");
+        expect(nat64.getFirst().toString()).toEqual("64:ff9b:0:0:0:0:c000:200");
+        expect(nat64.getLast().toString()).toEqual("64:ff9b:0:0:0:0:c000:2ff");
+    });
     it('should return the first IPv6 number in range', () => {
         let ipv6CidrRange = new IPv6CidrRange(new IPv6("2001:db8::"), new IPv6Prefix(48n));
         expect(ipv6CidrRange.getFirst().toString()).toEqual("2001:db8:0:0:0:0:0:0");

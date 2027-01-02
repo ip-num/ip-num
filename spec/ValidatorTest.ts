@@ -199,6 +199,35 @@ describe('Validator: ', () => {
         expect(() => { Validator.isValidIPv6CidrRange("2001:db8::"); }).not.toThrow()
         expect(Validator.isValidIPv6CidrRange("2001:db8::")[0]).toBe(false)
       });
+
+      it('validates IPv6 CIDR notation and ranges with embedded IPv4 addresses', () => {
+        for (const cidr of [
+          "::ffff:192.0.2.0/120",
+          "::ffff:10.0.0.0/104",
+          "::ffff:127.0.0.1/128",
+          "64:ff9b::192.0.2.0/120",
+          "0:0:0:0:0:ffff:192.0.2.0/120",
+          "::ffff:0:192.0.2.0/120",
+        ]) {
+          expect(Validator.isValidIPv6CidrNotation(cidr)[0]).toBe(true);
+          expect(Validator.isValidIPv6CidrRange(cidr)[0]).toBe(true);
+        }
+
+        expect(Validator.isValidIPv6CidrNotation("::ffff:192.0.2.1/120")[0]).toBe(true);
+        expect(Validator.isValidIPv6CidrRange("::ffff:192.0.2.1/120")[0]).toBe(false);
+
+        for (const invalid of [
+          "::ffff:1dd.1dd.1dd.1dd/120",
+          "::ffff:1ddx1ddy1ddz1dd/120",
+          "::ffff:192x0y2z0/120",
+          "::ffff:010.0.0.0/104",
+          "::ffff:256.0.0.0/120",
+        ]) {
+          expect(Validator.isValidIPv6CidrNotation(invalid)[0]).toBe(false);
+          expect(() => Validator.isValidIPv6CidrRange(invalid)).not.toThrow();
+          expect(Validator.isValidIPv6CidrRange(invalid)[0]).toBe(false);
+        }
+      });
     })
 
     describe('isValidIPv6Mask', () => {
