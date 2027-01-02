@@ -191,27 +191,14 @@ export class RangedSet<T extends AbstractIPNum> implements Iterable<AbstractIPNu
     /**
      * Checks of this range overlaps with a given other range.
      *
-     * This means it checks if part of a range is part of another range without
-     * being totally contained in the other range. Hence Equal or ranges contained inside one
-     * another are not considered as overlapping.
+     * This means the two ranges have at least one IP number in common. Hence equal ranges, or
+     * ranges contained inside one another, are also considered as overlapping.
      *
      * @param otherRange the other range to check if it overlaps with this range.
      */
     public isOverlapping(otherRange: RangedSet<T>): boolean {
-        let thisFirst: T = this.getFirst();
-        let thisLast: T = this.getLast();
-        let otherFirst: T = otherRange.getFirst();
-        let otherLast: T = otherRange.getLast();
-
-        return (
-            thisLast.isGreaterThan(otherFirst) && thisLast.isLessThanOrEquals(otherLast) && thisFirst.isLessThan(otherFirst)
-            ||
-            otherLast.isGreaterThan(thisFirst) && otherLast.isLessThanOrEquals(thisLast) && otherFirst.isLessThan(thisFirst)
-            ||
-            this.contains(otherRange)
-            ||
-            otherRange.contains(this)
-        );
+        return this.getFirst().isLessThanOrEquals(otherRange.getLast())
+            && otherRange.getFirst().isLessThanOrEquals(this.getLast());
     }
 
     /**
