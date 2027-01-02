@@ -231,6 +231,40 @@ export class Pool<T extends RangeType> {
     }
 
     /**
+     * Removes the given range only if every IP number in it is present in the pool.
+     * Coverage may span multiple stored ranges, but only ranges of the same IP version count.
+     * Returns false without changing the pool if any IP number is missing.
+     *
+     * @param rangeToRemove range to remove
+     */
+    public removeStrict(rangeToRemove: RangedSet<AbstractIPNum>): boolean {
+        const last = rangeToRemove.getLast().getValue();
+        let nextNeeded = rangeToRemove.getFirst().getValue();
+        const matchingRanges = this.getRanges()
+            .filter(range => range.bitValue === rangeToRemove.bitValue)
+            .sort((a, b) => {
+                const firstA = a.getFirst().getValue();
+                const firstB = b.getFirst().getValue();
+                return firstA < firstB ? -1 : firstA > firstB ? 1 : 0;
+            });
+
+        for (const range of matchingRanges) {
+            if (range.getFirst().getValue() > nextNeeded) {
+                return false;
+            }
+            if (range.getLast().getValue() >= nextNeeded) {
+                nextNeeded = range.getLast().getValue() + 1n;
+                if (nextNeeded > last) {
+                    this.backingSet = this.backingSet.removeOverlapping(rangeToRemove);
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Adds the given range to the pool.
      *
      * @param range to add to pool.

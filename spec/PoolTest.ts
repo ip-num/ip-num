@@ -341,6 +341,52 @@ describe('Pool', () => {
             expect(pool.getRanges().map(range => range.toRangeString())).toEqual(["10.0.0.0-10.0.0.255"]);
         });
 
+        it("should remove a strictly covered range spanning adjacent stored ranges", () => {
+            const pool = Pool.fromRangeSet([
+                RangedSet.fromRangeString("10.0.0.15-10.0.0.20"),
+                RangedSet.fromRangeString("10.0.0.10-10.0.0.14")
+            ]);
+
+            expect(pool.removeStrict(RangedSet.fromRangeString("10.0.0.12-10.0.0.18"))).toBeTrue();
+            expect(pool.getRanges().map(range => range.toRangeString()))
+                .toEqual(["10.0.0.10-10.0.0.11", "10.0.0.19-10.0.0.20"]);
+        });
+
+        it("should reject an incomplete range without removing its covered portion", () => {
+            const pool = Pool.fromRangeSet([
+                RangedSet.fromRangeString("10.0.0.10-10.0.0.14"),
+                RangedSet.fromRangeString("10.0.0.16-10.0.0.20")
+            ]);
+            const original = pool.getRanges().map(range => range.toRangeString());
+
+            expect(pool.removeStrict(RangedSet.fromRangeString("10.0.0.12-10.0.0.18"))).toBeFalse();
+            expect(pool.removeStrict(RangedSet.fromRangeString("10.0.0.9-10.0.0.13"))).toBeFalse();
+            expect(pool.removeStrict(RangedSet.fromRangeString("10.0.0.19-10.0.0.21"))).toBeFalse();
+            expect(pool.getRanges().map(range => range.toRangeString())).toEqual(original);
+        });
+
+        it("should count overlapping ranges as continuous coverage", () => {
+            const pool = Pool.fromRangeSet([
+                RangedSet.fromRangeString("10.0.0.10-10.0.0.17"),
+                RangedSet.fromRangeString("10.0.0.12-10.0.0.14"),
+                RangedSet.fromRangeString("10.0.0.16-10.0.0.20")
+            ]);
+
+            expect(pool.removeStrict(RangedSet.fromRangeString("10.0.0.10-10.0.0.20"))).toBeTrue();
+            expect(pool.getRanges()).toEqual([]);
+        });
+
+        it("should not count IPv6 ranges toward IPv4 coverage", () => {
+            const pool = Pool.fromRangeSet([
+                RangedSet.fromRangeString("0.0.0.0-0.0.0.0"),
+                RangedSet.fromRangeString("::1-::1")
+            ]);
+
+            expect(pool.removeStrict(RangedSet.fromRangeString("0.0.0.0-0.0.0.1"))).toBeFalse();
+            expect(pool.getRanges().map(range => range.toRangeString()))
+                .toEqual(["0.0.0.0-0.0.0.0", "0:0:0:0:0:0:0:1-0:0:0:0:0:0:0:1"]);
+        });
+
         it("it should return the size of pool", () => {
             let arrays: RangedSet<IPv4>[] = new Array<RangedSet<IPv4>>();
 
@@ -696,6 +742,17 @@ describe('Pool', () => {
             expect(pool.removeOverlapping(RangedSet.fromRangeString("2001:db8::18-2001:db8::30"))).toBeTrue();
             expect(pool.getRanges().map(range => range.toRangeString()))
                 .toEqual(["2001:db8:0:0:0:0:0:10-2001:db8:0:0:0:0:0:17"]);
+        });
+
+        it("should remove a strictly covered IPv6 range at the address limit and preserve IPv4", () => {
+            const max = (1n << 128n) - 1n;
+            const ipv4 = RangedSet.fromRangeString("0.0.0.0-0.0.0.1");
+            const ipv6 = new RangedSet(IPv6.fromBigInt(max - 1n), IPv6.fromBigInt(max));
+            const pool = Pool.fromRangeSet([ipv4, ipv6]);
+
+            expect(pool.removeStrict(ipv6)).toBeTrue();
+            expect(pool.getRanges().map(range => range.toRangeString())).toEqual([ipv4.toRangeString()]);
+            expect(pool.removeStrict(ipv6)).toBeFalse();
         });
 
         it("it should return the size of pool", () => {
